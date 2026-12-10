@@ -96,7 +96,7 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew test --no-daemon
+        run: ./gradlew :patches:test :patches:buildAndroid --no-daemon
 
       - name: Push merge to main
         if: steps.merge.outputs.clean == 'true' && env.DRY_RUN != 'true'
