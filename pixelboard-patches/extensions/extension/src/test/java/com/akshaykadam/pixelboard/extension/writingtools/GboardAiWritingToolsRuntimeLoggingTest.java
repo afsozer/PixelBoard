@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 
 import com.akshaykadam.pixelboard.extension.settings.GboardEmojiSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardGoogleSansSettings;
+import com.akshaykadam.pixelboard.extension.settings.GboardExpressiveLookSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardRoundedKeysSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardUndoSettings;
 
@@ -172,8 +173,8 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
     public void roundedKeysFlagsEnforceTrueWhenEnabledAndLogDiagnostics() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         staticField("applicationContext").set(null, context);
-        SharedPreferences preferences = GboardRoundedKeysSettings.preferences(context);
-        GboardRoundedKeysSettings.writeEnabled(preferences, false);
+        SharedPreferences preferences = GboardExpressiveLookSettings.preferences(context);
+        GboardExpressiveLookSettings.writeEnabled(preferences, false);
 
         RoundedKeysFlagReceiver receiver = new RoundedKeysFlagReceiver();
 
@@ -184,7 +185,7 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
                 "flag=belka_rounded_keyboard, original=Boolean(false), enforced=Boolean(true)"));
 
         // 2. When enabled, Boolean.FALSE is overridden to Boolean.TRUE with diagnostics log
-        GboardRoundedKeysSettings.writeEnabled(preferences, true);
+        GboardExpressiveLookSettings.writeEnabled(preferences, true);
         ShadowLog.clear();
 
         Object enforced = GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
@@ -397,33 +398,20 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
     }
 
     @Test
-    public void superInsertPersonalContextFlagsGuardAgainstMissingBundleHint() throws Exception {
+    public void superInsertPersonalContextFlagsAreDisabled() throws Exception {
         SuperInsertBrowsingHistoryFlagReceiver browsingHistoryReceiver =
                 new SuperInsertBrowsingHistoryFlagReceiver();
         SuperInsertNestaFlagReceiver nestaReceiver =
                 new SuperInsertNestaFlagReceiver();
 
-        try {
-            // When PersonalContext BundleHint is not supported on the platform (e.g. Android 16 and lower)
-            GboardAiWritingToolsRuntime.setPersonalContextHintSupportedForTesting(Boolean.FALSE);
-            Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    browsingHistoryReceiver, Boolean.FALSE));
-            Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    browsingHistoryReceiver, Boolean.TRUE));
-            Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    nestaReceiver, Boolean.FALSE));
-            Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    nestaReceiver, Boolean.TRUE));
-
-            // When PersonalContext BundleHint is supported (e.g. future Android 17+)
-            GboardAiWritingToolsRuntime.setPersonalContextHintSupportedForTesting(Boolean.TRUE);
-            Assert.assertSame(Boolean.TRUE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    browsingHistoryReceiver, Boolean.FALSE));
-            Assert.assertSame(Boolean.TRUE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                    nestaReceiver, Boolean.FALSE));
-        } finally {
-            GboardAiWritingToolsRuntime.setPersonalContextHintSupportedForTesting(null);
-        }
+        Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
+                browsingHistoryReceiver, Boolean.FALSE));
+        Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
+                browsingHistoryReceiver, Boolean.TRUE));
+        Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
+                nestaReceiver, Boolean.FALSE));
+        Assert.assertSame(Boolean.FALSE, GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
+                nestaReceiver, Boolean.TRUE));
     }
 
     @Test
@@ -485,6 +473,8 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_ENABLE_EMOJI_SUGGESTION_FROM_TOP_CANDIDATE));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+                GboardAiWritingToolsRuntime.FLAG_HIGHER_RANKED_EMOJI_CANDIDATES_AT_END));
+        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_ENABLE_PREDICTIONS_FROM_EMOJI_SHORTCUTS));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_ENABLE_NGRAM_EMOJI_SHORTCUTS_BY_SPANS));
@@ -520,10 +510,14 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
                 GboardAiWritingToolsRuntime.FLAG_ENABLE_POST_CORRECTION_TRIGGER_PREDICTOR));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_POPULATE_PREEMPTIVE_NEXT_KEY_PREDICTIONS));
-        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+        Assert.assertFalse(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_AUTO_CORRECT_WITH_REPLACE_TEXT));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_ENABLE_REVERT_AUTO_CORRECT_ON_PK));
+        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+                GboardAiWritingToolsRuntime.FLAG_IMMEDIATELY_END_DICTATION_ON_KEYBOARD_HIDDEN));
+        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+                GboardAiWritingToolsRuntime.FLAG_POPULATE_SCORE_FOR_UNMATCHED_LITERAL_CANDIDATE));
 
         // Scan Text (OCR Camera Input) flags
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
@@ -566,7 +560,7 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_VK));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_ENABLE_DYNAMIC_MULTI_VIEW));
-        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+        Assert.assertFalse(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_CONTACTS));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_CLIPBOARD_QUERY_RESULTS));
@@ -574,9 +568,9 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_EXPRESSION_QUERY_RESULTS));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_LOCAL_IMAGE_RESULTS));
-        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+        Assert.assertFalse(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_BROWSING_HISTORY_RESULTS));
-        Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
+        Assert.assertFalse(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_NESTA_RESULTS));
         Assert.assertTrue(GboardAiWritingToolsRuntime.isStockPhenotypeEnforcedFlag(
                 GboardAiWritingToolsRuntime.FLAG_SUPER_INSERT_BELOW_CURSOR));
@@ -662,23 +656,23 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
     }
 
     @Test
-    public void intendedOovMinCountEnforcesTwoAndLogsDiagnostics() throws Exception {
+    public void intendedOovMinCountEnforcesOneAndLogsDiagnostics() throws Exception {
         IntendedOovMinCountFlagReceiver receiver = new IntendedOovMinCountFlagReceiver();
 
         ShadowLog.clear();
         Object enforced = GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
                 receiver, Long.valueOf(4L));
-        Assert.assertEquals(Long.valueOf(2L), enforced);
+        Assert.assertEquals(Long.valueOf(1L), enforced);
         Assert.assertEquals(1L, warningCount(
-                "flag=intended_oov_min_count, original=Long(4), enforced=Long(2)"));
+                "flag=intended_oov_min_count, original=Long(4), enforced=Long(1)"));
 
-        // Already 2L -> no duplicate log
+        // Already 1L -> no duplicate log
         ShadowLog.clear();
         Object unchanged = GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                receiver, Long.valueOf(2L));
-        Assert.assertEquals(Long.valueOf(2L), unchanged);
+                receiver, Long.valueOf(1L));
+        Assert.assertEquals(Long.valueOf(1L), unchanged);
         Assert.assertEquals(0L, warningCount(
-                "flag=intended_oov_min_count, original=Long(2), enforced=Long(2)"));
+                "flag=intended_oov_min_count, original=Long(1), enforced=Long(1)"));
 
         // Non-Long is preserved
         String nonLong = "not_a_long";
@@ -867,12 +861,12 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
     }
 
     @Test
-    public void thresholdForCandidatesFromUserHistoryEnforcesMinusFive() throws Exception {
+    public void thresholdForCandidatesFromUserHistoryEnforcesZero() throws Exception {
         ThresholdForCandidatesFlagReceiver receiver =
                 new ThresholdForCandidatesFlagReceiver();
         Object enforced = GboardAiWritingToolsRuntime.applyOverriddenFlagValue(
-                receiver, Double.valueOf(0.0d));
-        Assert.assertEquals(Double.valueOf(-5.0d), enforced);
+                receiver, Double.valueOf(-5.0d));
+        Assert.assertEquals(Double.valueOf(0.0d), enforced);
     }
 
     @Test
@@ -915,7 +909,12 @@ public final class GboardAiWritingToolsRuntimeLoggingTest {
         Assert.assertTrue(prefs.getBoolean("enable_auto_paste_chips", false));
         Assert.assertTrue(prefs.getBoolean("enable_screenshot_in_clipboard", false));
         Assert.assertTrue(prefs.getBoolean("clipboard_screenshot_enabled_at_least_once", false));
-        Assert.assertTrue(prefs.getBoolean("enable_entity_extraction", false));
+        Assert.assertFalse(prefs.getBoolean("enable_entity_extraction", true));
+
+        prefs.edit().putBoolean("enable_entity_extraction", true).commit();
+        staticField("applicationContext").set(null, null);
+        GboardAiWritingToolsRuntime.resolveContext();
+        Assert.assertFalse(prefs.getBoolean("enable_entity_extraction", true));
     }
 
     private static final class MinCharNumLimitFlagReceiver {
