@@ -55,6 +55,7 @@ jobs:
       - name: Check for new commits
         id: check
         run: |
+          echo "source_sha=$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_OUTPUT"
           if git merge-base --is-ancestor FETCH_HEAD HEAD; then
             echo "new=false" >> "$GITHUB_OUTPUT"
             echo "${SOURCE_REPO}@${SOURCE_REF} has no commits that are missing here." >> "$GITHUB_STEP_SUMMARY"
@@ -111,11 +112,39 @@ jobs:
         run: |
           echo "Dry run: merge and tests passed, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Report conflict
-        if: steps.merge.outputs.clean == 'false'
+      - name: Close resolved conflict issue
+        if: env.DRY_RUN != 'true' && (steps.check.outputs.new == 'false' || steps.merge.outputs.clean == 'true')
+        env:
+          SOURCE_SHA: ${{ steps.check.outputs.source_sha }}
+        run: |
+          existing=$(gh issue list --label upstream-sync --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Resolved: \`main\` is synced with \`${SOURCE_REPO}@${SOURCE_REF}\` (\`${SOURCE_SHA}\`)."
+            echo "Closed resolved conflict issue #${existing}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Note dry-run conflict
+        if: steps.merge.outputs.clean == 'false' && env.DRY_RUN == 'true'
+        env:
+          SOURCE_SHA: ${{ steps.check.outputs.source_sha }}
         run: |
           {
-            echo "Merging \`${SOURCE_REPO}@${SOURCE_REF}\` into main conflicts. Resolve locally:"
+            echo "Dry run: merging \`${SOURCE_REPO}@${SOURCE_REF}\` (\`${SOURCE_SHA}\`) conflicts in:"
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/conflicts.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Report conflict
+        if: steps.merge.outputs.clean == 'false' && env.DRY_RUN != 'true'
+        env:
+          SOURCE_SHA: ${{ steps.check.outputs.source_sha }}
+        run: |
+          conflict_key=$(sha256sum "$RUNNER_TEMP/conflicts.txt" | awk '{print $1}')
+          marker="<!-- conflict-key: ${conflict_key} -->"
+
+          {
+            echo "Merging \`${SOURCE_REPO}@${SOURCE_REF}\` (\`${SOURCE_SHA}\`) into main conflicts. Resolve locally:"
             echo
             echo '```'
             echo "git fetch source"
@@ -126,17 +155,33 @@ jobs:
             echo "Conflicting files:"
             echo
             sed 's/^/- /' "$RUNNER_TEMP/conflicts.txt"
+            echo
+            echo "$marker"
           } > "$RUNNER_TEMP/issue.md"
 
           gh label create upstream-sync --color BFD4F2 --description "Automatic upstream merge" --force
           existing=$(gh issue list --label upstream-sync --state open --limit 1 --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+            existing_body=$(gh issue view "$existing" --json body --jq '.body // ""')
+            if printf '%s\n' "$existing_body" | grep -Fq -- "$marker"; then
+              echo "Conflict already tracked in #${existing} (same conflicting files; upstream at \`${SOURCE_SHA}\`). Skipping duplicate comment and failure notification." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            {
+              echo "Conflicting files changed when merging \`${SOURCE_REPO}@${SOURCE_REF}\` (\`${SOURCE_SHA}\`):"
+              echo
+              sed 's/^/- /' "$RUNNER_TEMP/conflicts.txt"
+            } > "$RUNNER_TEMP/comment.md"
+
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/comment.md"
+            echo "Updated conflicting files in #${existing}." >> "$GITHUB_STEP_SUMMARY"
           else
             gh issue create \
               --title "Upstream sync conflict" \
               --label upstream-sync \
               --body-file "$RUNNER_TEMP/issue.md"
+            echo "Conflicts reported in a new upstream-sync issue." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "Conflicts reported in the upstream-sync issue." >> "$GITHUB_STEP_SUMMARY"
           exit 1
